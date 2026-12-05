@@ -27,6 +27,51 @@ KATEGORI_REKONSILIASI = (
 SERI_UTAMA = ["var1402", "var2279", "var1477"]
 PROVINSI_BARU = {9200, 9500, 9600, 9700}
 
+LOG_KEPUTUSAN = ROOT / "log-keputusan.csv"
+
+def _catat_keputusan_gold(
+    id_keputusan,
+    seri_kode,
+    keputusan,
+    alternatif,
+    alasan,
+    dampak_baris,
+):
+    kolom = [
+        "id", "tanggal", "nim", "tahap", "seri_kode",
+        "keputusan", "alternatif_ditolak", "alasan", "dampak_baris"
+    ]
+
+    if LOG_KEPUTUSAN.exists():
+        log = pd.read_csv(LOG_KEPUTUSAN, dtype=str).fillna("")
+    else:
+        log = pd.DataFrame(columns=kolom)
+
+    data = {
+        "id": id_keputusan,
+        "tanggal": "2026-11-29",
+        "nim": "124450092",
+        "tahap": "gold",
+        "seri_kode": seri_kode,
+        "keputusan": keputusan,
+        "alternatif_ditolak": alternatif,
+        "alasan": alasan,
+        "dampak_baris": str(dampak_baris),
+    }
+
+    if id_keputusan in log["id"].values:
+        indeks = log.index[log["id"] == id_keputusan][0]
+        for kunci, nilai in data.items():
+            log.loc[indeks, kunci] = nilai
+    else:
+        log = pd.concat(
+            [log, pd.DataFrame([data])],
+            ignore_index=True
+        )
+
+    log = log[kolom]
+    log.to_csv(LOG_KEPUTUSAN, index=False, encoding="utf-8")
+
 
 def _slug(teks):
     """Mengubah nama profesi menjadi kode indikator."""
@@ -119,14 +164,40 @@ def _buat_panel(silver):
             f"Kolom Silver tidak ditemukan: {sorted(kolom_hilang)}"
         )
 
-    df = df[df["seri_kode"].isin(SERI_UTAMA)].copy()
-    df = df[df["wilayah_kode"].astype(int) != 9999].copy()
+    # Aturan 1: memilih tiga seri utama
+    baris_awal = len(df)
+    df_seri = df[df["seri_kode"].isin(SERI_UTAMA)].copy()
+    dampak_seri = baris_awal - len(df_seri)
+
+    _catat_keputusan_gold(
+        "K-023",
+        "var1402,var2279,var1477",
+        "Panel provinsi hanya menggunakan tiga seri utama.",
+        "Memasukkan seluruh seri Silver ke panel provinsi.",
+        "Panel provinsi difokuskan pada tiga seri utama sesuai cakupan analisis Gold.",
+        dampak_seri,
+    )
+
+    # Aturan 2: mengecualikan agregat nasional
+    baris_sebelum_nasional = len(df_seri)
+    df = df_seri[df_seri["wilayah_kode"].astype(int) != 9999].copy()
+    dampak_nasional = baris_sebelum_nasional - len(df)
+
+    _catat_keputusan_gold(
+        "K-022",
+        "var1402",
+        "Panel provinsi menggunakan 38 provinsi dan mengecualikan agregat nasional berkode 9999.",
+        "Mencampurkan data nasional ke dalam panel provinsi.",
+        "Agregat nasional dipisahkan ke tabel nasional_periode_seri.",
+        dampak_nasional,
+    )
 
     wilayah = (
         df[["wilayah_kode", "nama_wilayah"]]
         .drop_duplicates()
         .sort_values("wilayah_kode")
     )
+
 
     if wilayah["wilayah_kode"].duplicated().any():
         raise ValueError("Satu kode wilayah memiliki lebih dari satu nama.")
@@ -310,9 +381,21 @@ def _buat_panel(silver):
 
 def _buat_nasional(silver: pd.DataFrame) -> pd.DataFrame:
     # Mengambil baris nasional Indonesia.
+    # Aturan pemilihan data nasional
+    baris_awal = len(silver)
     nat = silver[
         silver["wilayah_kode"].astype(int) == 9999
     ].copy()
+    dampak_nasional = baris_awal - len(nat)
+
+    _catat_keputusan_gold(
+        "K-024",
+        "semua seri",
+        "Tabel nasional hanya menggunakan agregat Indonesia berkode 9999.",
+        "Memasukkan data provinsi ke tabel nasional.",
+        "Tabel nasional dipisahkan dari panel provinsi agar agregat nasional tidak tercampur.",
+        dampak_nasional,
+    )
 
     cols = [
         "sumber",
@@ -596,7 +679,7 @@ def _buat_rekonsiliasi(nasional: pd.DataFrame) -> pd.DataFrame:
         set(utama["periode"].astype(str)) | set(banding["periode"].astype(str)),
         key=lambda x: int(x),
     )
-
+    baris_awal_p1 = len(rows)
     for p in periode_all:
 
         u = utama[utama["periode"].astype(str) == p]
@@ -639,9 +722,18 @@ def _buat_rekonsiliasi(nasional: pd.DataFrame) -> pd.DataFrame:
             pen,
             bukti,
         )
+    dampak_p1 = len(rows) - baris_awal_p1
 
+    _catat_keputusan_gold(
+        "K-025",
+        "var1477_dokter_umum_per10k,HWF_0001",
+        "Memasangkan data Dokter Umum dan HWF_0001 berdasarkan periode.",
+        "Membandingkan data tanpa memperhatikan kesesuaian periode.",
+        "Perbandingan dilakukan berdasarkan gabungan periode yang tersedia pada kedua seri.",
+        dampak_p1,
+    )
     # Pasangan 2: perawat+bidan per10k vs HWF_0006
-
+    baris_awal_p2 = len(rows)
     utama = nasional[nasional["seri_kode"] == "var1477_perawat_bidan_per10k"]
 
     banding = nasional[nasional["seri_kode"] == "HWF_0006"]
@@ -693,9 +785,18 @@ def _buat_rekonsiliasi(nasional: pd.DataFrame) -> pd.DataFrame:
             pen,
             bukti,
         )
+    dampak_p2 = len(rows) - baris_awal_p2
 
+    _catat_keputusan_gold(
+        "K-026",
+        "var1477_perawat_bidan_per10k,HWF_0006",
+        "Memasangkan data Perawat dan Bidan dengan HWF_0006 berdasarkan periode.",
+        "Membandingkan data tanpa memperhatikan kesesuaian periode.",
+        "Perbandingan dilakukan berdasarkan gabungan periode yang tersedia pada kedua seri.",
+        dampak_p2,
+    )
     # Pasangan 3: var1402 vs UHC_INDEX_REPORTED (kontekstual)
-
+    baris_awal_p3 = len(rows)
     utama = nasional[
         (nasional["seri_kode"] == "var1402") & (nasional["rincian"] == "Tidak ada")
     ]
@@ -765,9 +866,18 @@ def _buat_rekonsiliasi(nasional: pd.DataFrame) -> pd.DataFrame:
                     "bukti_dicari": "K-004; metadata indikator BPS/WHO",
                 }
             )
+    dampak_p3 = len(rows) - baris_awal_p3
 
+    _catat_keputusan_gold(
+        "K-027",
+        "var1402,UHC_INDEX_REPORTED",
+        "Memasangkan var1402 dengan UHC_INDEX_REPORTED berdasarkan periode.",
+        "Memasangkan data tanpa memperhatikan kesesuaian periode.",
+        "Data var1402 dipilih dengan rincian Tidak ada dan dibandingkan berdasarkan gabungan periode kedua seri.",
+        dampak_p3,
+    )
     # Pasangan 4: var2279 vs FINPROTECTION (kontekstual)
-
+    baris_awal_p4 = len(rows)
     utama = nasional[
         (nasional["seri_kode"] == "var2279") & (nasional["rincian"] == "Tidak ada")
     ]
@@ -837,7 +947,16 @@ def _buat_rekonsiliasi(nasional: pd.DataFrame) -> pd.DataFrame:
                     "bukti_dicari": "K-004; filter WHO DIM_DEG_URB=TOTAL",
                 }
             )
+    dampak_p4 = len(rows) - baris_awal_p4
 
+    _catat_keputusan_gold(
+        "K-028",
+        "var2279,FINPROTECTION_CATA_TOT_10_POP",
+        "Memasangkan var2279 dengan FINPROTECTION berdasarkan periode.",
+        "Memasangkan data tanpa memperhatikan kesesuaian periode.",
+        "Data var2279 dipilih dengan rincian Tidak ada dan dibandingkan berdasarkan gabungan periode kedua seri.",
+        dampak_p4,
+    )
     df = pd.DataFrame(rows)
 
     df = df.sort_values(["pasangan_id", "periode"]).reset_index(drop=True)

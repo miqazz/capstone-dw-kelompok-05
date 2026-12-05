@@ -14,14 +14,13 @@ mendokumentasikannya.
 ## Mulai
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+git clone [https://github.com/miqazz/capstone-dw-kelompok-05.git](https://github.com/miqazz/capstone-dw-kelompok-05.git) && cd capstone-dw-kelompok-05
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python unduh_data.py --kasus <N>        # N = nomor di kartu Kasus tim
+python unduh_data.py --kasus 5
+python pipeline.py
+python -m src.common.skema data/silver/silver.parquet
 ```
-
-`unduh_data.py` mengisi `data/raw/` dan memeriksa sha256 setiap berkas terhadap
-`data/raw/MANIFEST.csv`. Baca `data/KASUS.md`: seri utama, pembanding, dan hal yang perlu
-diperhatikan untuk kasus Anda. `data/raw/` tidak di-commit; anggota lain cukup mengunduh ulang.
 
 ## Struktur
 
