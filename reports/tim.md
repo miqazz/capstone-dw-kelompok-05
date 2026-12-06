@@ -1,6 +1,4 @@
-# Laporan Tim — Kelompok 5 (MedSync Analytics), Kasus 05: Akses Layanan dan Tenaga Kesehatan
-
-Satu dokumen bersama. Angka harus dapat ditarik ulang dari `data/silver`, `data/gold`, dan `log-keputusan.csv` yang sudah di-commit.
+# Laporan tim — Kelompok 5 (MedSync Analytics), kasus 05 Indikator Kesehatan Indonesia (BPS & WHO GHO)
 
 ## Ringkasan
 Tim menangani Kasus 05 yang mengintegrasikan tiga seri utama BPS (`var1402` unmet need pelayanan kesehatan, `var2279` kepemilikan JKN, dan `var1477` kepadatan tenaga kesehatan) dengan empat seri pembanding nasional WHO GHO (`HWF_0001`, `HWF_0006`, `UHC_INDEX_REPORTED`, dan `FINPROTECTION_CATA_TOT_10_POP`) menjadi lapisan Silver (1.541 baris) dan Gold (`panel_provinsi` 1.710 baris, `nasional_periode_seri` 96 baris, `rekonsiliasi_nasional` 76 baris). Temuan utama kualitas data menunjukkan tidak ada duplikasi kunci dan seluruh 10 aturan validasi serta kesesuaian lineage Gold–Silver (1.448 baris `terisi`) lolos penuh, namun masih terdapat celah panel provinsi–periode (terutama provinsi pemekaran `9200, 9500, 9600, 9700` dan rincian `var1477`) serta 85,5% baris rekonsiliasi nasional (65/76) yang belum terjelaskan akibat minimnya irisan periode dan perbedaan definisi/cakupan antar-sumber.
@@ -50,7 +48,7 @@ Sumber rekonsiliasi: `data/gold/rekonsiliasi_nasional.csv` (76 baris, 4 pasangan
 
 ## Validasi dan reproduksibilitas
 
-Validasi otomatis dijalankan pada tahap akhir `python pipeline.py` melalui modul `src/validasi/__init__.py` dan menyimpan laporan lengkapnya ke `reports/validasi.md`. Pemeriksaan terpisah terhadap skema minimal Silver menggunakan `python -m src.common.skema data/silver/silver.parquet` menghasilkan status **`LOLOS`** (`1.541 baris, 7 seri, 39 wilayah, 7 berkas sumber`).
+Validasi otomatis dijalankan pada tahap akhir `python pipeline.py` melalui modul `src/validasi/__init__.py` dan menyimpan laporan lengkapnya ke `reports/validasi.md`. Pemeriksaan terpisah terhadap skema minimal Silver menggunakan `python -m src.common.skema data/silver/silver.parquet` menghasilkan status **`LOLOS`** (`1,541 baris, 7 seri, 39 wilayah, 7 berkas sumber`).
 
 ### Hasil 10 Aturan Validasi Otomatis
 
@@ -67,51 +65,34 @@ Validasi otomatis dijalankan pada tahap akhir `python pipeline.py` melalui modul
 | 9 | Rekonsiliasi | Kelengkapan `penjelasan` & `bukti_dicari` untuk `'belum terjelaskan'` | **LOLOS** | 65 baris lengkap |
 | 10 | Penyimpanan | Konsistensi jumlah baris SQL vs Parquet | **LOLOS** | 4/4 tabel sama (`silver=1.541`, `gold_panel_provinsi=1.710`, `gold_nasional_periode_seri=96`, `rekonsiliasi_nasional=76`) |
 
-Selain 10 aturan di atas, pemeriksaan kesesuaian nilai dan lineage pada `panel_provinsi` (`1.448` `terisi`, `148` `struktural`, `102` `kategori_tidak_tersedia`, `12` `missing`) menunjukkan seluruh **1.448 baris** berstatus `terisi` cocok dengan Silver dengan **0** perbedaan pada `nilai_asli`, `_berkas_raw`, dan `_sha256_raw` (rincian lengkap di `reports/validasi.md`).
+Selain 10 aturan di atas, pemeriksaan tambahan terhadap kesesuaian nilai dan lineage pada `panel_provinsi` (`1.448` `terisi`, `148` `struktural`, `102` `kategori_tidak_tersedia`, `12` `missing`) menunjukkan seluruh **1.448 baris** berstatus `terisi` cocok dengan Silver dengan **0** perbedaan pada `nilai_asli`, `_berkas_raw`, dan `_sha256_raw` (rincian lengkap di `reports/validasi.md`).
 
-### Pengujian clean clone
+### Waktu Eksekusi `python pipeline.py`
 
-Pengujian dilakukan dari hasil clone baru pada folder terpisah dengan Python virtual environment baru, bukan menggunakan environment dari repositori kerja utama.
-
-Hasil pengujian:
-- Instalasi dependensi dari `requirements.txt` berhasil.
-- `python unduh_data.py --kasus 5` menghasilkan 13 berkas yang cocok dengan `MANIFEST.csv`.
-- `python pipeline.py` berhasil dijalankan dalam waktu **5,42 detik**.
-- Seluruh 10 aturan validasi otomatis berstatus **LOLOS**.
-- Hasil Silver berjumlah 1.541 baris, Gold panel 1.710 baris, Gold nasional 96 baris, dan rekonsiliasi 76 baris.
-- Pemeriksaan skema melalui `python -m src.common.skema data/silver/silver.parquet` berhasil: 1.541 baris, 7 seri, 39 wilayah, dan 7 berkas sumber.
+Eksekusi `python pipeline.py` dari awal hingga selesai (memverifikasi 13 berkas `data/raw/` terhadap `MANIFEST.csv`, membangun Silver, Gold, SQLite, dan menjalankan validasi) membutuhkan total waktu sekitar **2,1 detik** dengan rincian:
+- Ekstraksi: `0,1 s`
+- Silver: `1,0 s`
+- Gold: `0,9 s`
+- Validasi: `0,1 s`
 
 ### Perintah Reproduksi
 
-Jalankan perintah berikut dari terminal:
+Urutan perintah berikut identik dengan `README.md` untuk mereproduksi seluruh berkas Silver, Gold, SQLite, dan laporan validasi dari nol:
 
 ```bash
-git clone https://github.com/miqazz/capstone-dw-kelompok-05.git
-cd capstone-dw-kelompok-05
-python -m venv .venv
-# Windows PowerShell:
-.venv\\Scripts\\Activate.ps1
-# Linux/macOS:
-source .venv/bin/activate
+git clone [https://github.com/miqazz/capstone-dw-kelompok-05.git](https://github.com/miqazz/capstone-dw-kelompok-05.git) && cd capstone-dw-kelompok-05
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python unduh_data.py --kasus 5
 python pipeline.py
 python -m src.common.skema data/silver/silver.parquet
 ```
 
-Hasil pengujian menunjukkan repositori dapat dijalankan dari clone baru menggunakan environment baru tanpa bergantung pada environment atau data lokal dari repositori sebelumnya.
-
 ## Pembagian kerja
-
 | Anggota | NIM | Komponen | Tugas sampingan | Bagian laporan yang ditulis |
 |---|---|---|---|---|
 | MOCH. IQBAL AZ-ZAHIR | 124450052 | Ekstraksi dan lineage | Penjaga Data & Evaluasi | Data dan lineage |
 | M. ALSI SYAHRULLOH | 124450092 | Profil dan pembersihan | Reproduksi & Demo | Masalah data dan penanganannya |
 | LUCIA ADVENCIA RACHEL NAINGGOLAN | 124450085 | Transformasi dan panel | Integrator | Masalah data (celah panel) & panel Gold |
 | ALLISHA | 124450019 | Integrasi, penyimpanan, dan skala | Analis Utama | Integrasi dan rekonsiliasi; pilihan basis data |
-| Mufti Maulana | 124450011 | Validasi dan dokumentasi | Koordinator | Validasi dan reproduksibilitas; Ringkasan & Pembagian kerja |=======
-| Anggota 1 | 124450011 | Data dictionary (11 kolom) | Dokumentasi struktur data | Data dan lineage |
-| Anggota 2 | 124450019 | Rekonsiliasi (4 pasangan, 11 baris overlap) | Analisis perbedaan BPS-WHO | Integrasi dan rekonsiliasi |
-| Anggota 3 | 124450052 | Ekstraksi (13 berkas, 6.028 baris raw) | Akuisisi data | Data dan lineage |
-| Anggota 4 | 124450085 | Transformasi Silver (10 seri, 1.471 baris) | Pembersihan dan standardisasi | Masalah data dan penanganannya |
-| Anggota 5 | 124450092 | Profiling (1.541 baris Silver) | Analisis 12 sel panel kosong dan 58 anomali | Validasi dan reproduksibilitas |
+| Mufti Maulana | 124450011 | Validasi dan dokumentasi | Koordinator | Validasi dan reproduksibilitas; Ringkasan & Pembagian kerja |
