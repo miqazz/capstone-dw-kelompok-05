@@ -42,3 +42,34 @@
 | gold_panel_provinsi | 1710 | 1710 | sama |
 | gold_nasional_periode_seri | 96 | 96 | sama |
 | rekonsiliasi_nasional | 76 | 76 | sama |
+
+## Pemeriksaan Kesesuaian Nilai dan Lineage Gold terhadap Silver
+
+Pemeriksaan tambahan dilakukan dengan mencocokkan baris Gold berstatus `terisi` terhadap data Silver menggunakan kunci:
+
+`(sumber, seri_kode, wilayah_kode, periode, rincian)`.
+
+Hasil pemeriksaan:
+
+| Pemeriksaan | Hasil |
+|---|---:|
+| Baris Gold berstatus `terisi` | 1.448 |
+| Baris hasil pencocokan | 1.448 |
+| Baris tidak ditemukan di Silver | 0 |
+| Nilai asli berbeda | 0 |
+| Path berkas sumber berbeda | 0 |
+| SHA-256 berkas sumber berbeda | 0 |
+
+**Kesimpulan:** Seluruh 1.448 baris Gold berstatus `terisi` berhasil dicocokkan dengan Silver. Nilai asli (`nilai_asli`), path berkas sumber (`_berkas_raw`), dan hash sumber (`_sha256_raw`) sesuai dengan data Silver. Tidak ditemukan ketidaksesuaian pada pemeriksaan ini.
+
+## Kriteria Penerimaan Task #21
+
+Task dinyatakan memenuhi kriteria apabila:
+
+1. Gold Panel Provinsi memiliki 1.710 baris dan 15 kolom.
+2. Panel memuat 38 provinsi dan tidak memuat kode wilayah nasional 9999.
+3. Kunci panel `(seri_kode, wilayah_kode, periode, rincian)` tidak memiliki duplikasi.
+4. Distribusi status sesuai hasil pipeline: 1.448 `terisi`, 148 `struktural`, 102 `kategori_tidak_tersedia`, dan 12 `missing`.
+5. Seluruh 1.448 baris berstatus `terisi` dapat dicocokkan dengan Silver.
+6. Tidak terdapat perbedaan nilai asli, path berkas sumber, maupun SHA-256 antara Gold dan Silver.
+7. Jumlah baris SQL dan Parquet konsisten untuk seluruh empat tabel yang diperiksa.
