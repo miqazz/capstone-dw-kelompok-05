@@ -1,11 +1,8 @@
-"""Tahap 8 — Validasi ringan untuk Sprint 2."""
+"""Tahap 8: Validasi Silver, Gold, Rekonsiliasi, dan Konsistensi SQL vs Parquet."""
 from __future__ import annotations
-
 from pathlib import Path
 import sqlite3
-
 import pandas as pd
-
 from src.common.skema import periksa_silver
 from src.common.manifest import baca
 from src.gold import KATEGORI_REKONSILIASI
@@ -16,8 +13,18 @@ KOLOM_VALIDASI_BARIS = [
     "nama_tabel", "jumlah_baris_parquet", "jumlah_baris_sql", "selisih", "status",
 ]
 
+KATEGORI_BAKU = {
+    "definisi berbeda",
+    "metode berbeda",
+    "vintage berbeda",
+    "cakupan berbeda",
+    "belum terjelaskan",
+    "tanpa pasangan",
+}
+
 
 def _hitung_sql() -> dict[str, int]:
+    """Menghitung jumlah baris pada database SQLite."""
     con_s = sqlite3.connect(ROOT / "data/silver/silver.sqlite")
     con_g = sqlite3.connect(ROOT / "data/gold/gold.sqlite")
     try:
@@ -75,8 +82,12 @@ def _tulis_dan_tampilkan_validasi_baris(baris: list[dict[str, object]]) -> None:
 
 
 def jalankan(silver: pd.DataFrame, gold: dict[str, pd.DataFrame]):
+    hasil_aturan: list[dict] = []
+
+    # 1. Validasi Skema Minimal Silver
     manifest = baca()
     salah = periksa_silver(silver, manifest)
+    hasil_aturan.append(_catat("Silver", "Skema minimal Silver", not salah, f"{len(silver)} baris lolos skema" if not salah else "; ".join(salah)))
     if salah:
         raise ValueError("Validasi Silver gagal: " + "; ".join(salah))
 
@@ -103,6 +114,7 @@ def jalankan(silver: pd.DataFrame, gold: dict[str, pd.DataFrame]):
     if asing:
         masalah.append(f"Kategori rekonsiliasi tidak dikenal: {sorted(asing)}")
     belum = rekon[rekon["kategori_selisih"] == "belum terjelaskan"]
+    kosong_detail = {}
     for kolom in ["penjelasan", "bukti_dicari"]:
         kosong = belum[kolom].isna() | belum[kolom].astype(str).str.strip().eq("")
         if kosong.any():

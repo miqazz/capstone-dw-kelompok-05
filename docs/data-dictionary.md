@@ -24,19 +24,40 @@ Ringkasan: 1541 baris, 7 seri, 39 wilayah, duplikat kunci 0.
 
 | Kolom | Tipe | Satuan/format | Boleh kosong | Rentang atau nilai sah | Asal | Keterangan |
 |---|---|---|---|---|---|---|
-| sumber | string | — | tidak | ['bps'] | Silver | Sumber |
-| seri_kode | string | — | tidak | ['var1402', 'var1477', 'var2279'] | Silver | Seri BPS provinsi |
-| wilayah_kode | int | kode BPS x 100 | tidak | 1100–9700, !=9999 | Silver | Provinsi saja |
-| nama_wilayah | string | — | tidak | 38 nilai | Silver | Nama provinsi |
-| periode | string | YYYY | tidak | 2015–2025 | Silver | Tahun |
-| jenis_periode | string | enum | tidak | tahun | Silver | Tahunan |
-| rincian | string | — | tidak | 11 nilai | Silver | Rincian/turvar |
-| nilai | float | lihat satuan | tidak | 0.0–377.0 | Silver | Nilai |
-| satuan | string | — | tidak | ['Persen', 'kepadatan per 100.000 penduduk'] | Silver/K-002 | Satuan |
-| _berkas_raw | string | path | tidak | 3 berkas | MANIFEST | Lineage |
-| _sha256_raw | string | sha256 | tidak | 64 char | MANIFEST | Lineage |
+| sumber | string | — | tidak | ['bps'] | Silver | Sumber data |
+| wilayah_kode | int | kode BPS x 100 | tidak | 1100–9700, !=9999 | Silver | Kode provinsi; baris nasional 9999 tidak masuk panel |
+| nama_wilayah | string | — | tidak | 38 nilai unik | Silver | Nama provinsi |
+| periode | string/int | YYYY | tidak | 2015–2025 | Silver | Tahun observasi |
+| jenis_periode | string | enum | tidak | ['tahun'] | Silver | Jenis periode |
+| indikator | string | kode indikator | tidak | ['var1402', 'var1477', 'var2279'] | Silver/turunan | Kode indikator pada panel |
+| seri_kode | string | kode seri | tidak | ['var1402', 'var1477', 'var2279'] | Silver | Kode seri sumber |
+| rincian | string | — | tidak | 11 nilai | Silver | Rincian/turunan |
+| nilai_asli | float | sesuai satuan_asli | ya | nilai observasi sumber/kosong | Silver | Nilai sebelum penyesuaian satuan |
+| satuan_asli | string | — | ya | satuan sumber/kosong | Silver | Satuan sebelum penyesuaian |
+| nilai | float | sesuai satuan | ya | nilai observasi hasil/kosong | Silver/aturan transformasi | Nilai yang digunakan pada Gold |
+| satuan | string | — | ya | satuan hasil/kosong | Silver/K-002 | Satuan nilai Gold |
+| status | string | enum | tidak | ['terisi', 'struktural', 'kategori_tidak_tersedia', 'missing'] | aturan pembentukan panel | Status ketersediaan nilai |
+| _berkas_raw | string | path relatif data/raw | ya | 3 berkas sumber | MANIFEST | Lineage berkas sumber |
+| _sha256_raw | string | sha256 hex | ya | 64 char atau kosong | MANIFEST.csv | Hash berkas sumber untuk lineage |
 
-Ringkasan: 1448 baris (nasional 9999 dikeluarkan).
+Ringkasan:
+- Total: 1710 baris dan 15 kolom.
+- Status `terisi`: 1448 baris.
+- Status `struktural`: 148 baris.
+- Status `kategori_tidak_tersedia`: 102 baris.
+- Status `missing`: 12 baris.
+- Wilayah: 38 provinsi.
+- Duplikasi kunci panel: 0.
+- Baris nasional dengan kode wilayah 9999 tidak dimasukkan ke panel provinsi.
+
+### Kriteria penerimaan panel provinsi
+
+Panel dinyatakan sesuai apabila seluruh pemeriksaan berikut terpenuhi:
+1. Berkas Parquet/CSV dan tabel SQLite `gold_panel_provinsi` memuat 1710 baris dan 15 kolom.
+2. Panel hanya memuat 38 provinsi; kode wilayah nasional 9999 tidak muncul.
+3. Kombinasi kunci `(seri_kode, wilayah_kode, periode, rincian)` unik; jumlah duplikasi harus 0.
+4. Distribusi status tepat: `terisi` 1448, `struktural` 148, `kategori_tidak_tersedia` 102, dan `missing` 12 (total 1710 baris).
+5. Untuk baris berstatus `terisi`, nilai dan lineage sumber dapat ditelusuri kembali ke data Silver; tidak boleh ada pasangan sumber yang hilang atau nilai/identitas berkas yang berbeda.
 
 ## data/gold/nasional_periode_seri.(csv|parquet|sqlite:gold_nasional_periode_seri)
 

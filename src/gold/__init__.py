@@ -1,4 +1,5 @@
-"""Tahap 4–6 — Reshape, integrasi, dan penyimpanan ke Gold."""
+"""Tahap Gold ? Panel provinsi, data nasional, dan rekonsiliasi."""
+
 from __future__ import annotations
 
 import json
@@ -17,9 +18,15 @@ NASIONAL_CSV = GOLD_DIR / "nasional_periode_seri.csv"
 PANEL_CSV = GOLD_DIR / "panel_provinsi.csv"
 REKON_CSV = GOLD_DIR / "rekonsiliasi_nasional.csv"
 KATEGORI_REKONSILIASI = (
-    "definisi berbeda", "metode berbeda", "vintage berbeda", "cakupan berbeda", "belum terjelaskan",
+    "definisi berbeda",
+    "metode berbeda",
+    "vintage berbeda",
+    "cakupan berbeda",
+    "belum terjelaskan",
 )
 
+SERI_UTAMA = ["var1402", "var2279", "var1477"]
+PROVINSI_BARU = {9200, 9500, 9600, 9700}
 
 def _ringkas_periode(nilai) -> str:
     tahun = sorted({int(str(p).strip()) for p in nilai if str(p).strip().isdigit()})
@@ -109,55 +116,254 @@ def _buat_panel(silver: pd.DataFrame) -> pd.DataFrame:
     panel = panel.sort_values(["seri_kode", "wilayah_kode", "periode", "rincian", "_berkas_raw"]).reset_index(drop=True)
     return panel
 
+    if panel.loc[kosong, "nilai"].notna().any():
+        raise ValueError("Sel kosong memiliki nilai yang tidak semestinya.")
+
+    panel = panel.sort_values(
+        ["seri_kode", "wilayah_kode", "periode", "indikator"]
+    ).reset_index(drop=True)
+
+    return panel
 
 def _buat_nasional(silver: pd.DataFrame) -> pd.DataFrame:
-    nat = silver[silver["wilayah_kode"].astype(int) == 9999].copy()
-    cols = ["sumber", "seri_kode", "periode", "jenis_periode", "rincian", "nilai", "satuan", "_berkas_raw", "_sha256_raw"]
+    # Mengambil baris nasional Indonesia.
+    # Aturan pemilihan data nasional
+    baris_awal = len(silver)
+    nat = silver[
+        silver["wilayah_kode"].astype(int) == 9999
+    ].copy()
+    dampak_nasional = baris_awal - len(nat)
+
+    _catat_keputusan_gold(
+        "K-024",
+        "semua seri",
+        "Tabel nasional hanya menggunakan agregat Indonesia berkode 9999.",
+        "Memasukkan data provinsi ke tabel nasional.",
+        "Tabel nasional dipisahkan dari panel provinsi agar agregat nasional tidak tercampur.",
+        dampak_nasional,
+    )
+
+    cols = [
+        "sumber",
+        "seri_kode",
+        "wilayah_kode",
+        "nama_wilayah",
+        "periode",
+        "jenis_periode",
+        "rincian",
+        "nilai",
+        "satuan",
+        "_berkas_raw",
+        "_sha256_raw",
+    ]
+
     nat = nat[cols].copy()
+    nat["catatan"] = ""
 
-    # turunan var1477 untuk rekonsiliasi
-    v1477 = nat[(nat["seri_kode"] == "var1477") & (nat["periode"].astype(str) == "2018")]
-    berkas = "bps/2026-10-20/sdg3_3_c_1_v1477.csv"
-    sha = v1477["_sha256_raw"].iloc[0] if not v1477.empty else nat[nat["seri_kode"] == "var1477"]["_sha256_raw"].iloc[0]
+    # Menyiapkan data BPS var1477 tahun 2018
+    # sebagai sumber angka turunan.
+    v1477 = nat[
+        (nat["seri_kode"] == "var1477")
+        & (nat["periode"].astype(str) == "2018")
+    ].copy()
 
-    def row(seri, rincian, nilai, satuan, catatan):
+    if not v1477.empty:
+        berkas = v1477["_berkas_raw"].iloc[0]
+        sha = v1477["_sha256_raw"].iloc[0]
+    else:
+        berkas = ""
+        sha = ""
+
+    def row(seri, rincian, nilai, satuan, catatan, asal_angka):
         return {
-            "sumber": "bps", "seri_kode": seri, "periode": "2018", "jenis_periode": "tahun",
-            "rincian": rincian, "nilai": float(nilai), "satuan": satuan,
-            "_berkas_raw": berkas, "_sha256_raw": sha, "catatan": catatan,
+            "sumber": "bps",
+            "seri_kode": seri,
+            "periode": "2018",
+            "jenis_periode": "tahun",
+            "rincian": rincian,
+            "nilai": float(nilai),
+            "satuan": satuan,
+            "_berkas_raw": berkas,
+            "_sha256_raw": sha,
+            "catatan": catatan,
+            "asal_angka": asal_angka,
         }
 
+    # Mengambil nilai pembentuk dari rincian var1477.
     dokter = v1477[v1477["rincian"] == "Dokter Umum"]
     perawat = v1477[v1477["rincian"] == "Perawat"]
     bidan = v1477[v1477["rincian"] == "Bidan"]
+
     turunan = []
+
     if not dokter.empty:
         v = float(dokter["nilai"].iloc[0])
-        turunan.append(row("var1477_dokter_umum_per10k", "Dokter Umum", v / 10, "per 10.000 penduduk",
-                           "turunan konversi: kepadatan Dokter Umum per 100.000 / 10 untuk pembanding HWF_0001"))
+        hasil = v / 10
+
+        turunan.append(
+            row(
+                "var1477_dokter_umum_per10k",
+                "Dokter Umum",
+                hasil,
+                "per 10.000 penduduk",
+                (
+                    "Konversi kepadatan Dokter Umum "
+                    "dari per 100.000 menjadi per 10.000."
+                ),
+                (
+                    "Turunan BPS var1477; wilayah Indonesia "
+                    "(kode 9999); periode 2018; rincian "
+                    f"Dokter Umum bernilai {v}; rumus "
+                    f"{v} / 10 = {hasil}; berkas sumber: {berkas}."
+                ),
+            )
+        )
+
     if not perawat.empty and not bidan.empty:
         vp = float(perawat["nilai"].iloc[0])
         vb = float(bidan["nilai"].iloc[0])
         total = vp + vb
-        turunan.append(row("var1477_perawat_bidan_per100k", "Perawat + Bidan", total, "kepadatan per 100.000 penduduk",
-                           "turunan: penjumlahan kepadatan Perawat dan Bidan (rincian nasional 2018)"))
-        turunan.append(row("var1477_perawat_bidan_per10k", "Perawat + Bidan", total / 10, "per 10.000 penduduk",
-                           "turunan konversi: (Perawat + Bidan) per 100.000 / 10 untuk pembanding HWF_0006"))
+        per10k = total / 10
 
-    nat["catatan"] = ""
-    # catatan WHO FINPROTECTION
-    mask_fin = nat["seri_kode"] == "FINPROTECTION_CATA_TOT_10_POP"
-    nat.loc[mask_fin, "catatan"] = "disagregasi TOTAL (DIM_DEG_URB=TOTAL, dimensi lain kosong)"
+        turunan.append(
+            row(
+                "var1477_perawat_bidan_per100k",
+                "Perawat + Bidan",
+                total,
+                "kepadatan per 100.000 penduduk",
+                "Penjumlahan kepadatan Perawat dan Bidan.",
+                (
+                    "Turunan BPS var1477; wilayah Indonesia "
+                    "(kode 9999); periode 2018; rincian "
+                    f"Perawat bernilai {vp} dan Bidan bernilai {vb}; "
+                    f"rumus {vp} + {vb} = {total}; "
+                    f"berkas sumber: {berkas}."
+                ),
+            )
+        )
 
+        turunan.append(
+            row(
+                "var1477_perawat_bidan_per10k",
+                "Perawat + Bidan",
+                per10k,
+                "per 10.000 penduduk",
+                (
+                    "Konversi hasil penjumlahan kepadatan "
+                    "Perawat dan Bidan dari per 100.000 "
+                    "menjadi per 10.000."
+                ),
+                (
+                    "Turunan BPS var1477; wilayah Indonesia "
+                    "(kode 9999); periode 2018; nilai Perawat "
+                    f"{vp} dan Bidan {vb}; rumus "
+                    f"({vp} + {vb}) / 10 = {per10k}; "
+                    f"berkas sumber: {berkas}."
+                ),
+            )
+        )
+
+    # Menjelaskan asal angka setiap baris asli.
+    def jelaskan_asal(r):
+        sumber = r["sumber"]
+        seri = r["seri_kode"]
+        periode = r["periode"]
+        rincian = r["rincian"]
+        wilayah = r["nama_wilayah"]
+        kode = r["wilayah_kode"]
+        berkas_sumber = r["_berkas_raw"]
+
+        if sumber == "bps":
+            return (
+                f"Data langsung BPS; seri {seri}; "
+                f"wilayah {wilayah} (kode {kode}); "
+                f"periode {periode}; rincian {rincian}; "
+                f"berkas sumber: {berkas_sumber}."
+            )
+
+        if seri in ["HWF_0001", "HWF_0006"]:
+            aturan = (
+                "pemilihan DIM_GEO_CODE_M49 = 360; "
+                "nilai diambil dari RATE_PER_10000_N"
+            )
+        elif seri == "UHC_INDEX_REPORTED":
+            aturan = (
+                "pemilihan DIM_GEO_CODE_M49 = 360; "
+                "nilai diambil dari INDEX_N"
+            )
+        elif seri == "FINPROTECTION_CATA_TOT_10_POP":
+            aturan = (
+                "pemilihan DIM_GEO_CODE_M49 = 360; "
+                "DIM_DEG_URB = TOTAL; "
+                "DIM_SEX, DIM_AGE, DIM_HOUSEHOLD_COMP_BY_AGE, "
+                "dan DIM_POP_TYPE kosong; "
+                "nilai diambil dari PERCENT_POP_N"
+            )
+        else:
+            aturan = "aturan pemilihan data WHO sesuai proses Silver"
+
+        return (
+            f"Data nasional WHO GHO; seri {seri}; "
+            f"wilayah {wilayah} (kode {kode}); "
+            f"periode {periode}; rincian {rincian}; "
+            f"aturan sumber: {aturan}; "
+            f"berkas sumber: {berkas_sumber}."
+        )
+
+    nat["asal_angka"] = nat.apply(jelaskan_asal, axis=1)
+
+    # Catatan khusus seri FINPROTECTION.
+    mask_fin = (
+        nat["seri_kode"] == "FINPROTECTION_CATA_TOT_10_POP"
+    )
+
+    nat.loc[mask_fin, "catatan"] = (
+        "DIM_GEO_CODE_M49=360; DIM_DEG_URB=TOTAL; "
+        "DIM_SEX, DIM_AGE, DIM_HOUSEHOLD_COMP_BY_AGE, "
+        "dan DIM_POP_TYPE kosong."
+    )
+
+    # Menggabungkan data asli dan data turunan.
     if turunan:
-        nat = pd.concat([nat, pd.DataFrame(turunan)], ignore_index=True)
+        nat = pd.concat(
+            [nat, pd.DataFrame(turunan)],
+            ignore_index=True,
+        )
 
     nat["periode"] = nat["periode"].astype(str)
-    nat = nat.sort_values(["sumber", "seri_kode", "periode", "rincian"]).reset_index(drop=True)
-    return nat[["sumber", "seri_kode", "periode", "jenis_periode", "rincian", "nilai", "satuan", "_berkas_raw", "_sha256_raw", "catatan"]]
+
+    # Memastikan asal angka tersedia untuk seluruh baris.
+    if nat["asal_angka"].isna().any():
+        raise ValueError("Ditemukan asal_angka yang kosong.")
+
+    if nat["asal_angka"].astype(str).str.strip().eq("").any():
+        raise ValueError("Ditemukan asal_angka yang kosong.")
+
+    nat = nat.sort_values(
+        ["sumber", "seri_kode", "periode", "rincian"]
+    ).reset_index(drop=True)
+
+    return nat[
+        [
+            "sumber",
+            "seri_kode",
+            "periode",
+            "jenis_periode",
+            "rincian",
+            "nilai",
+            "satuan",
+            "_berkas_raw",
+            "_sha256_raw",
+            "catatan",
+            "asal_angka",
+        ]
+    ]
+
+
 
 
 def _buat_rekonsiliasi(nasional: pd.DataFrame) -> pd.DataFrame:
+
     rows = []
     bukti_v1477 = _bukti_bps_v1477()
 
@@ -282,6 +488,35 @@ def _buat_rekonsiliasi(nasional: pd.DataFrame) -> pd.DataFrame:
         False, "K-003,K-006,K-011,K-013,K-021",
     )
 
+            rows.append(
+                {
+                    "pasangan_id": "P4_var2279_finprot",
+                    "seri_utama": "var2279",
+                    "rincian_utama": "Tidak ada",
+                    "seri_pembanding": "FINPROTECTION_CATA_TOT_10_POP",
+                    "rincian_pembanding": "TOTAL",
+                    "periode": str(p),
+                    "jenis_periode": "tahun",
+                    "nilai_utama": vu,
+                    "satuan_utama": "Persen",
+                    "nilai_pembanding": vb,
+                    "satuan_pembanding": "persen populasi",
+                    "selisih": None,
+                    "kategori_selisih": kat,
+                    "penjelasan": pen,
+                    "bukti_dicari": "K-004; filter WHO DIM_DEG_URB=TOTAL",
+                }
+            )
+    dampak_p4 = len(rows) - baris_awal_p4
+
+    _catat_keputusan_gold(
+        "K-028",
+        "var2279,FINPROTECTION_CATA_TOT_10_POP",
+        "Memasangkan var2279 dengan FINPROTECTION berdasarkan periode.",
+        "Memasangkan data tanpa memperhatikan kesesuaian periode.",
+        "Data var2279 dipilih dengan rincian Tidak ada dan dibandingkan berdasarkan gabungan periode kedua seri.",
+        dampak_p4,
+    )
     df = pd.DataFrame(rows)
     df = df.sort_values(["pasangan_id", "periode", "rincian_utama", "rincian_pembanding"]).reset_index(drop=True)
     for kolom in ["kategori_selisih", "kategori_konsep"]:
@@ -292,9 +527,13 @@ def _buat_rekonsiliasi(nasional: pd.DataFrame) -> pd.DataFrame:
 
 
 def simpan_gold(tables: dict[str, pd.DataFrame]) -> dict[str, Path]:
+
     GOLD_DIR.mkdir(parents=True, exist_ok=True)
+
     panel = tables["panel_provinsi"]
+
     nasional = tables["nasional_periode_seri"]
+
     rekon = tables["rekonsiliasi_nasional"]
 
     panel.to_csv(PANEL_CSV, index=False, lineterminator="\n")
@@ -305,49 +544,89 @@ def simpan_gold(tables: dict[str, pd.DataFrame]) -> dict[str, Path]:
     rekon.to_parquet(GOLD_DIR / "rekonsiliasi_nasional.parquet", index=False)
 
     schema = GOLD_DDL.read_text(encoding="utf-8")
+
     if GOLD_DB.exists():
+
         GOLD_DB.unlink()
+
     con = sqlite3.connect(GOLD_DB)
+
     try:
+
         con.executescript(schema)
+
         panel.to_sql("gold_panel_provinsi", con, if_exists="append", index=False)
-        nasional.to_sql("gold_nasional_periode_seri", con, if_exists="append", index=False)
+
+        nasional.to_sql(
+            "gold_nasional_periode_seri", con, if_exists="append", index=False
+        )
+
         rekon.to_sql("rekonsiliasi_nasional", con, if_exists="append", index=False)
+
         con.commit()
+
         counts = {
-            "gold_panel_provinsi": con.execute("SELECT COUNT(*) FROM gold_panel_provinsi").fetchone()[0],
-            "gold_nasional_periode_seri": con.execute("SELECT COUNT(*) FROM gold_nasional_periode_seri").fetchone()[0],
-            "rekonsiliasi_nasional": con.execute("SELECT COUNT(*) FROM rekonsiliasi_nasional").fetchone()[0],
+            "gold_panel_provinsi": con.execute(
+                "SELECT COUNT(*) FROM gold_panel_provinsi"
+            ).fetchone()[0],
+            "gold_nasional_periode_seri": con.execute(
+                "SELECT COUNT(*) FROM gold_nasional_periode_seri"
+            ).fetchone()[0],
+            "rekonsiliasi_nasional": con.execute(
+                "SELECT COUNT(*) FROM rekonsiliasi_nasional"
+            ).fetchone()[0],
         }
+
     finally:
+
         con.close()
+
     expected = {
         "gold_panel_provinsi": len(panel),
         "gold_nasional_periode_seri": len(nasional),
         "rekonsiliasi_nasional": len(rekon),
     }
+
     parquet_map = {
         "gold_panel_provinsi": GOLD_DIR / "panel_provinsi.parquet",
         "gold_nasional_periode_seri": GOLD_DIR / "nasional_periode_seri.parquet",
         "rekonsiliasi_nasional": GOLD_DIR / "rekonsiliasi_nasional.parquet",
     }
+
     for k, v in expected.items():
+
         if counts[k] != v:
+
             raise ValueError(f"Baris SQL {k} ({counts[k]}) != DataFrame ({v})")
+
         pq = pd.read_parquet(parquet_map[k])
+
         if len(pq) != counts[k]:
+
             raise ValueError(f"Baris Parquet {k} ({len(pq)}) != SQL ({counts[k]})")
-    return {"db": GOLD_DB, "panel": PANEL_CSV, "nasional": NASIONAL_CSV, "rekon": REKON_CSV}
+
+    return {
+        "db": GOLD_DB,
+        "panel": PANEL_CSV,
+        "nasional": NASIONAL_CSV,
+        "rekon": REKON_CSV,
+    }
 
 
 def jalankan(silver: pd.DataFrame) -> dict[str, pd.DataFrame]:
+
     panel = _buat_panel(silver)
+
     nasional = _buat_nasional(silver)
+
     rekon = _buat_rekonsiliasi(nasional)
+
     tables = {
         "panel_provinsi": panel,
         "nasional_periode_seri": nasional,
         "rekonsiliasi_nasional": rekon,
     }
+
     simpan_gold(tables)
+
     return tables

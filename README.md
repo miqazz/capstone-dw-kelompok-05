@@ -1,29 +1,84 @@
-# Capstone Data Wrangling — starter tim
+﻿# Capstone Data Wrangling — Kasus 05: Akses Layanan dan Tenaga Kesehatan
 
-Template repositori tim untuk **Capstone Data Wrangling: Indikator SDG Indonesia dari Banyak Sumber**
-(Program Studi Sains Data ITERA, Data Science Workbench). Satu tim = satu repositori yang dibuat
-dari template ini.
+Repositori ini merupakan proyek Capstone Data Wrangling Program Studi Sains Data, Institut Teknologi Sumatera (ITERA). Proyek mengolah data indikator akses layanan dan tenaga kesehatan di Indonesia dari Badan Pusat Statistik (BPS) dan World Health Organization (WHO).
 
-Setiap tim mengerjakan **satu kasus** dari 23 kasus. Nomor kasus, seri yang dipakai, dan tautan
-dataset tercatat di kartu *Kasus tim* pada Papan Tim Workbench. Data berasal dari BPS, BNPB,
-World Bank (WDI), WHO GHO, dan ILOSTAT, persis seperti diunduh dari sumbernya pada 17–20 Oktober
-2026 (lapis Bronze). Tugas tim adalah membangun pipeline yang dapat diulang dari data mentah sampai
-tabel Silver (rapi, ber-provenans) dan Gold (panel siap analisis), lalu memvalidasi dan
-mendokumentasikannya.
+- Mata kuliah: Data Wrangling
+- Kasus: 05 — Akses layanan dan tenaga kesehatan
+- SDG: 3 — Kehidupan Sehat dan Sejahtera
+- Klaster: A — Pangan dan kesehatan
+- Pembimbing: Ardika Satria
 
-## Mulai
+## Tujuan dan pertanyaan analisis
 
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python unduh_data.py --kasus <N>        # N = nomor di kartu Kasus tim
-```
+Proyek ini bertujuan membangun pipeline pengolahan data yang dapat dijalankan ulang dari data mentah hingga menghasilkan data Silver dan Gold yang siap dianalisis.
 
-`unduh_data.py` mengisi `data/raw/` dan memeriksa sha256 setiap berkas terhadap
-`data/raw/MANIFEST.csv`. Baca `data/KASUS.md`: seri utama, pembanding, dan hal yang perlu
-diperhatikan untuk kasus Anda. `data/raw/` tidak di-commit; anggota lain cukup mengunduh ulang.
+Pertanyaan yang menjadi fokus analisis:
 
-## Struktur
+1. Bagaimana gambaran indikator kebutuhan layanan kesehatan yang belum terpenuhi, kepesertaan JKN, dan ketersediaan tenaga kesehatan di Indonesia?
+2. Bagaimana cakupan wilayah, periode, dan kategori pada setiap indikator?
+3. Bagaimana pola data kosong dan kandidat pencilan pada indikator yang dianalisis?
+4. Bagaimana keterbandingan indikator BPS dengan indikator WHO berdasarkan definisi, satuan, periode, dan cakupan data?
+
+## Sumber data
+
+Data berasal dari dua sumber utama:
+
+- **BPS:** indikator kebutuhan layanan kesehatan yang belum terpenuhi (`var1402`), kepesertaan JKN (`var2279`), dan tenaga kesehatan (`var1477`).
+- **WHO Global Health Observatory (GHO):** indikator cakupan layanan kesehatan universal, perlindungan finansial, dan tenaga kesehatan.
+
+Snapshot data yang digunakan berasal dari periode pengambilan 17–20 Oktober 2026. Paket data terdiri dari 13 berkas mentah, yaitu 7 berkas BPS dan 6 berkas WHO (4 CSV dan 2 JSON).
+
+Data mentah diunduh ulang menggunakan `unduh_data.py` dan diverifikasi melalui manifest SHA-256. Data mentah tidak disimpan di repositori.
+
+## Alur pengolahan data
+
+Pipeline mengikuti alur Bronze → Silver → Gold → SQL → Rekonsiliasi.
+
+1. **Bronze:** mengunduh dan menyimpan snapshot data mentah dari sumber, beserta informasi manifest dan SHA-256.
+2. **Silver:** mengekstraksi berbagai format data, menyeragamkan struktur kolom, memprofilkan data, dan melakukan pembersihan tanpa menghilangkan informasi penting.
+3. **Gold:** membentuk panel data, memisahkan data nasional, dan menyiapkan seri utama untuk analisis.
+4. **SQL:** menyimpan hasil pengolahan melalui skema SQL. Berkas database lokal tidak di-commit dan dapat dibentuk ulang melalui pipeline.
+5. **Rekonsiliasi:** membandingkan indikator BPS dengan indikator WHO serta mendokumentasikan perbedaan definisi, cakupan, dan satuan.
+
+## Hasil utama
+
+Hasil eksekusi pipeline menghasilkan:
+
+| Komponen | Hasil |
+|---|---:|
+| Berkas data mentah | 13 |
+| Baris Silver | 1.541 |
+| Seri pada Silver | 7 |
+| Kode wilayah pada Silver | 39 |
+| Baris panel Gold | 1.710 |
+| Baris data nasional Gold | 96 |
+| Baris rekonsiliasi Gold | 76 |
+| Kandidat pencilan yang ditandai | 58 |
+| Sel kosong pada grid panel | 12 |
+
+### Temuan profil dan pembersihan
+
+- Indikator `var1402` memiliki 22 kandidat pencilan berdasarkan pemeriksaan IQR.
+- Indikator `var1477` memiliki 36 kandidat pencilan.
+- Indikator `var2279` tidak memiliki kandidat pencilan berdasarkan pemeriksaan tersebut.
+- Sebanyak 12 sel kosong pada grid panel berkaitan dengan cakupan wilayah hasil pemekaran provinsi di Papua.
+- Data kosong struktural dan kategori yang tidak tersedia dibedakan dari sel kosong pada grid panel. Keduanya tidak otomatis dianggap sebagai kesalahan data.
+- Kandidat pencilan dipertahankan dan ditandai untuk pemeriksaan lebih lanjut, bukan langsung dihapus.
+
+### Temuan rekonsiliasi
+
+Empat pasangan indikator BPS dan WHO diperiksa:
+
+1. Dokter umum BPS (`var1477`) dibandingkan dengan WHO `HWF_0001`.
+2. Perawat dan bidan BPS (`var1477`) dibandingkan dengan WHO `HWF_0006`.
+3. Kebutuhan layanan kesehatan yang belum terpenuhi (`var1402`) dibandingkan secara kontekstual dengan indeks cakupan layanan kesehatan universal WHO.
+4. Kepesertaan JKN (`var2279`) dibandingkan secara kontekstual dengan indikator perlindungan finansial WHO.
+
+Perbandingan tenaga kesehatan memerlukan penyesuaian satuan dari per 100.000 penduduk menjadi per 10.000 penduduk. Pada data nasional tahun 2018, selisih dokter umum sebesar -2,11 dan selisih gabungan perawat serta bidan sebesar +7,91 per 10.000 penduduk.
+
+Tidak semua indikator dapat dibandingkan secara langsung. Perbedaan definisi, cakupan, dan periode dicatat sebagai batasan interpretasi, bukan dipaksakan menjadi nilai yang setara.
+
+## Struktur repositori
 
 ```text
 unduh_data.py          milik starter — unduh paket kasus dari Release dan periksa sha256
@@ -44,53 +99,51 @@ results/<nim>/metrics.json   angka hasil komponen: python -m src.common.hasil (t
 reports/tim.md, reports/individu/<nim>.md, AI_LOG.md
 ```
 
-## Tahapan
+## Tim
 
-| Tahap | Pertemuan | Keluaran minimal |
-|---|---|---|
-| 1. Ekstraksi | X | Pembaca CSV, JSON, XLSX, SDMX; opsional tarik ulang lewat API dan bandingkan dengan snapshot |
-| 2. Profil dan anomali | II–III | Statistik deskriptif, boxplot, z-score/IQR per seri |
-| 3. Pembersihan | IV–VI | Strategi missing, penanganan outlier dan patahan seri, deduplikasi, format periode dan wilayah |
-| 4. Transformasi | VII, IX | Normalisasi/standarisasi, encoding rincian, reshape ke panel |
-| 5. Penyimpanan | XI | Silver dan Gold di SQL; mentah sebagai dokumen; alasan pilihannya |
-| 6. Integrasi | XII | Seri utama + pembanding nasional; selisih dijelaskan, bukan dihapus |
-| 7. Skala | XIII | `python unduh_data.py --arsip-wdi`; revisi seri pembanding antar-142 rilis; pandas vs DuckDB/Dask |
-| 8. Dokumentasi dan validasi | XIV–XV | Lineage ke berkas mentah, data dictionary, skema validasi otomatis |
+Daftar anggota berdasarkan NIM:
 
-## Yang dibakukan untuk semua tim
+- 124450011
+- 124450019
+- 124450052
+- 124450085
+- 124450092
 
-- **Skema minimal Silver** (`src/common/skema.py`): `sumber, seri_kode, wilayah_kode, nama_wilayah,
-  periode, jenis_periode, rincian, nilai, satuan, _berkas_raw, _sha256_raw`. Kunci unik:
-  sumber + seri + wilayah + periode + rincian + berkas. Periksa dengan
-  `python -m src.common.skema data/silver/silver.parquet`.
-- **Wilayah**: `wilayah_kode` 9999 = Indonesia; provinsi = kode dua digit BPS x 100 (1100 = Aceh),
-  susunan 38 provinsi tahun 2025. Aturan pemetaan provinsi pemekaran ditulis di `log-keputusan.csv`.
-- **Periode**: `2020` (tahun), `2020-S1` (semester), `2020-Q3` (triwulan), `2020-07` (bulan).
-- **Lineage**: `_sha256_raw` diambil dari `src.common.manifest.sha256_raw`, tidak ditulis tangan.
-- **Satu perintah**: `python pipeline.py` dari `data/raw/` yang baru diunduh harus menghasilkan
-  ulang Silver dan Gold yang di-commit.
+## Dokumentasi
 
-## Pembagian peran yang disarankan
+- [Kamus data](docs/data-dictionary.md)
+- [Laporan rekonsiliasi nasional](reports/rekonsiliasi-tahap6.md)
+- [Dokumentasi validasi](reports/validasi.md)
+- [Laporan individu 124450092](reports/individu/124450092.md)
+- [Log keputusan wrangling](log-keputusan.csv)
+- [Catatan penggunaan AI](AI_LOG.md)
 
-Satu anggota memiliki satu komponen dan bertanggung jawab atas keputusannya di log; laporan tim
-mengintegrasikan semuanya. Sesuaikan dengan parameter capstone di Workbench.
+## Cara menjalankan ulang
 
-| Komponen | Isi |
-|---|---|
-| Ekstraksi dan lineage | tahap 1, `_berkas_raw`/`_sha256_raw`, tarik ulang API |
-| Pembersihan | tahap 2–3: missing, outlier, patahan seri, duplikat |
-| Transformasi dan panel | tahap 4: format, encoding, reshape, normalisasi |
-| Integrasi dan penyimpanan | tahap 5–7: SQL, pembanding nasional, arsip WDI |
-| Validasi dan dokumentasi | tahap 8: skema validasi, data dictionary, README |
+Pastikan Git dan Python sudah terpasang. Jalankan perintah berikut dari terminal:
 
-## Lisensi
+```bash
+git clone https://github.com/miqazz/capstone-dw-kelompok-05.git && cd capstone-dw-kelompok-05
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python unduh_data.py --kasus 5
+python pipeline.py
+python -m src.common.skema data/silver/silver.parquet
+```
 
-Kode starter: MIT. Data: lihat `data/LISENSI.md` setelah mengunduh; basis data turunan yang
-diterbitkan memakai ODbL 1.0 dengan atribusi BPS, BNPB, World Bank, WHO, dan ILO.
+Untuk pengguna Windows PowerShell, aktifkan virtual environment dengan:
 
+```powershell
+.venv\Scripts\Activate.ps1
+```
 
-## Rekonsiliasi nasional (Tahap 6 — Sprint 2)
+Perintah pengunduhan mengambil ulang data mentah sesuai kasus 05 dan memeriksa integritas berkas berdasarkan manifest. Setelah itu, `python pipeline.py` menjalankan proses ekstraksi, Silver, Gold, dan validasi.
 
-- Tabel nasional periode × seri: `data/gold/nasional_periode_seri.csv` (baris nasional seri utama BPS dan seri pembanding WHO, dengan lineage `_berkas_raw`/`_sha256_raw`; termasuk turunan konversi/penjumlahan rincian untuk perbandingan).
-- Daftar pasangan rekonsiliasi kasus 05 dan catatan keterbandingan (satuan var1477, definisi profesi, kategori kontekstual/definisi berbeda): `reports/rekonsiliasi-tahap6.md`.
-- Keputusan terkait dicatat di `log-keputusan.csv` (K-002 s.d. K-004).
+Hasil Silver dan Gold disimpan pada folder `data/`. Pemeriksaan skema Silver dapat dijalankan kembali menggunakan perintah terakhir di atas.
+
+## Catatan
+
+- Folder `data/raw/` tidak di-commit karena data mentah dapat diunduh ulang.
+- Database SQLite lokal tidak di-commit karena dapat dibentuk kembali melalui pipeline.
+- Data Silver dan Gold yang diperlukan untuk pemeriksaan hasil tetap disimpan di repositori.
+- Setiap keputusan pengolahan data dicatat dalam `log-keputusan.csv`.
