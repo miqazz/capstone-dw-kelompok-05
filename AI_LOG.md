@@ -5,5 +5,5 @@ Ringkas dan jujur; transkrip penuh tidak diminta. Yang dinilai bukan "pakai AI a
 melainkan "mengerti atau tidak" — isi kolom terakhir dengan apa yang Anda ubah dari keluarannya.
 
 | Tanggal | Siapa (NIM) | Alat | Untuk apa | Apa yang diubah dari keluarannya |
-|---|---|---|---|---|
+| 2026-11-20 | 124450019 |  ChatGPT | Memahami kode pipeline repo | Dicek ke kode lalu diringkas sendiri |
 | 2026-11-03 | 12345678 | Copilot | kerangka DataLoader | ganti normalisasi, tambah seed worker |

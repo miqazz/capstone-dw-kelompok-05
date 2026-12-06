@@ -16,7 +16,7 @@ Kolom `_berkas_raw` dan `_sha256_raw` diambil dari `src.common.manifest.sha256_r
 
 **Pilihan basis data:** SQLite dipilih untuk Silver dan Gold karena portabel (file tunggal), tanpa server, mendukung PK/CHECK/indeks untuk integritas skema, dan dapat direproduksi oleh `python pipeline.py` dengan `sqlite3` + pandas standar. JSON mentah tetap disimpan sebagai bronze/provenance karena mempertahankan struktur asli sumber; tabel relasional dipakai untuk Silver/Gold karena mudah divalidasi, dijoin, dan diquery. Perbandingan detail: `sprint/sprint-1/capstone/alasan_basis_data.md`.
 
-## Masalah data dan penanganannya (draf Sprint 1, 124450019)
+## Masalah data dan penanganannya (draf Sprint 1, 124450019)    
 
 Seluruh angka pada bagian ini dihitung dari `data/silver/silver.csv` dengan skrip `sprint/sprint-1/capstone/audit_profil.py`. Jalankan dari root repository menggunakan `python sprint/sprint-1/capstone/audit_profil.py`; hasil rinci ditulis ke `sprint/sprint-1/capstone/audit_profil.txt`. Silver yang diaudit berisi 1.541 baris, 7 seri, 39 kode wilayah unik, dan 0 duplikat pada kunci Silver.
 
