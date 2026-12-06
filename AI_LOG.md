@@ -1,4 +1,4 @@
-# AI_LOG — <Nama tim>
+# AI_LOG — Kelompok 5 (MedSync Analytics)
 
 Satu baris per pemakaian AI yang bermakna (ChatGPT, Claude, Copilot, Bravais, dan sejenisnya).
 Ringkas dan jujur; transkrip penuh tidak diminta. Yang dinilai bukan "pakai AI atau tidak",
@@ -20,3 +20,7 @@ melainkan "mengerti atau tidak" — isi kolom terakhir dengan apa yang Anda ubah
 | 2026-11-27 | 124450052 | ChatGPT | Membantu revisi keterlacakan asal angka tabel nasional Gold dan penyelesaian konflik Git pada PR #30 | Memperjelas asal angka untuk data agregasi, seri pembanding, dan hasil turunan serta memeriksa kembali hasil penggabungan |
 | 2026-11-30 | 124450011 | Gemini | Konsultasi penyelesaian *merge conflict* fungsi `_catat` di `src/validasi/__init__.py` dan perapian format tabel Markdown `reports/validasi.md` (Sprint 2 - #25, PR #31) | Menyesuaikan sendiri logika filter `panel["status"] == "terisi"` agar selaras dengan skema tim di `main`, mengisi rincian angka validasi langsung dari output terminal lokal, serta mengecek ulang kelengkapan `metrics.json` |
 | 2026-12-05 | 124450011 | Gemini | Mengecek kelengkapan poin Bagian 5 `reports/tim.md` dan keselarasan format perintah reproduksi di `README.md` (Tugas Akhir - #38) | Menulis ulang narasi dengan kalimat sendiri sesuai hasil kerja komponen, mengoreksi rujukan ID `K-002` dan `K-004` berdasarkan `log-keputusan.csv`, serta memasukkan angka baris dan waktu eksekusi dari pengujian lokal |
+| 2026-11-19 | 124450092 | ChatGPT | [Sprint 2] Membantu pengerjaan grid kelengkapan panel dan identifikasi missing pada data | Memeriksa hasil kelengkapan panel, membedakan data yang belum tersedia dengan missing, lalu memvalidasi hasil melalui notebook dan laporan |
+| 2026-11-20 | 124450092 | ChatGPT | [Sprint 2] Membantu menyusun ringkasan kelengkapan data dan metrik anggota | Menyesuaikan ringkasan dengan hasil perhitungan, membuat file cakupan seri dan metrik anggota, lalu memeriksa hasil commit |
+| 2026-11-29 | 124450092 | ChatGPT | [Sprint 3] Membantu menyusun jejak keputusan pemilihan data Gold dan aturan seleksi | Memeriksa keputusan K-022 sampai K-028, memastikan dampak jumlah baris sesuai hasil perhitungan, dan menjalankan validasi pipeline |
+| 2026-12-06 | 124450092 | ChatGPT | [Sprint 3] Membantu merapikan repositori, README, laporan tim, dan menyelesaikan konflik Git | Menyesuaikan perubahan dengan kondisi repositori, memeriksa hasil merge, dan menguji clean clone sampai pipeline berhasil |
